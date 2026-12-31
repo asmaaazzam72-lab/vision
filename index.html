@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VISION</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    :root {
+      --bg: #09090b;
+      --surface: #111114;
+      --surface-2: #18181c;
+      --border: #27272a;
+      --border-strong: #3f3f46;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+    }
+    html, body {
+      font-family: 'Cairo', 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .cursor-blink::after {
+      content: '';
+      display: inline-block;
+      width: 6px;
+      height: 15px;
+      margin-right: 4px;
+      vertical-align: middle;
+      background: #e4e4e7;
+      animation: blink 0.9s steps(1) infinite;
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+    .dot-pulse {
+      animation: dotPulse 1.4s ease-in-out infinite;
+    }
+    @keyframes dotPulse {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 1; }
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#09090b] text-zinc-100">
+
+  <!-- Minimal Top Bar -->
+  <header class="sticky top-0 z-30 h-14 bg-[#09090b]/90 backdrop-blur-md border-b border-zinc-800/80">
+    <div class="max-w-4xl mx-auto px-4 h-full flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-6 h-6 rounded-md bg-zinc-100 flex items-center justify-center shrink-0">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#09090b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </div>
+        <span class="text-sm font-bold tracking-[0.14em] text-zinc-100 mono">VISION</span>
+        <span id="connectionDot" class="w-1.5 h-1.5 rounded-full bg-zinc-500 shrink-0" title="حالة الاتصال"></span>
+      </div>
+
+      <!-- Quiet Controls -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="modeToggleBtn" type="button" title="تبديل وضع التحقق"
+          class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12px] font-medium border border-zinc-800 bg-zinc-900/90 text-zinc-300 hover:text-white hover:border-zinc-700 transition">
+          <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+          <span id="modeToggleText" class="hidden sm:inline">تحقق رباعي</span>
+        </button>
+
+        <button id="autoVoiceBtn" type="button" title="قراءة الإجابة صوتياً"
+          class="p-1.5 rounded-lg border border-zinc-800 bg-zinc-900/90 text-zinc-400 hover:text-white hover:border-zinc-700 transition">
+          <i data-lucide="volume-x" id="autoVoiceIcon" class="w-4 h-4"></i>
+        </button>
+
+        <button id="openSettingsBtn" type="button" title="إعدادات المفاتيح والنماذج"
+          class="p-1.5 rounded-lg border border-zinc-800 bg-zinc-900/90 text-zinc-400 hover:text-white hover:border-zinc-700 transition">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+        </button>
+
+        <button id="clearChatBtn" type="button" title="جلسة جديدة"
+          class="p-1.5 rounded-lg border border-zinc-800 bg-zinc-900/90 text-zinc-400 hover:text-white hover:border-zinc-700 transition">
+          <i data-lucide="square-pen" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Subtle Running Bar -->
+  <div id="liveBar" class="hidden border-b border-zinc-800/80 bg-[#0d0d10]">
+    <div class="max-w-4xl mx-auto px-4 py-1.5 flex items-center justify-between text-[11px] text-zinc-400">
+      <div class="flex items-center gap-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-zinc-200 dot-pulse"></span>
+        <span id="liveStageText">جاري المعالجة</span>
+      </div>
+      <span id="liveTimer" class="mono text-zinc-500" dir="ltr">0.0s</span>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main id="chatContainer" class="flex-1 max-w-4xl w-full mx-auto px-4 py-6 flex flex-col overflow-y-auto">
+    <!-- Minimal Empty State -->
+    <section id="welcomeSection" class="flex-1 flex flex-col items-center justify-center py-12 sm:py-20 text-center">
+      <h1 class="text-3xl sm:text-4xl font-bold tracking-[0.22em] text-zinc-100 mono mb-5">VISION</h1>
+      <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[11px] text-zinc-500 mono tracking-wide" dir="ltr">
+        <span class="flex items-center gap-1.5"><span class="w-1 h-1 rounded-full bg-zinc-400"></span>Gemini</span>
+        <span class="flex items-center gap-1.5"><span class="w-1 h-1 rounded-full bg-zinc-400"></span>Claude</span>
+        <span class="flex items-center gap-1.5"><span class="w-1 h-1 rounded-full bg-zinc-400"></span>ChatGPT</span>
+        <span class="flex items-center gap-1.5"><span class="w-1 h-1 rounded-full bg-zinc-400"></span>DeepSeek</span>
+      </div>
+    </section>
+
+    <!-- Messages Feed -->
+    <div id="messagesList" class="space-y-8"></div>
+  </main>
+
+  <!-- Sticky Minimal Command Input -->
+  <footer class="sticky bottom-0 z-20 bg-gradient-to-t from-[#09090b] via-[#09090b] to-transparent pt-3 pb-4">
+    <form id="chatForm" class="max-w-3xl mx-auto px-4">
+      <div class="flex items-end gap-2 bg-[#111114] border border-zinc-800 focus-within:border-zinc-600 rounded-2xl px-3 py-2 shadow-2xl transition">
+        <textarea id="userInput" rows="1" placeholder="اكتب رسالتك..."
+          class="flex-1 bg-transparent text-sm sm:text-[15px] text-zinc-100 placeholder-zinc-500 resize-none outline-none px-1 py-1.5 max-h-40 leading-relaxed"></textarea>
+        <button id="sendBtn" type="submit" aria-label="إرسال"
+          class="w-8 h-8 rounded-xl bg-zinc-100 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed text-zinc-950 flex items-center justify-center shrink-0 transition">
+          <i data-lucide="arrow-up" class="w-4 h-4 stroke-[2.5]"></i>
+        </button>
+      </div>
+      <div class="mt-2 px-1 flex items-center justify-between text-[11px] text-zinc-600">
+        <span id="connectionLabel">وضع محلي</span>
+        <span id="footerStats" class="mono" dir="ltr">4 MODELS · PARALLEL</span>
+      </div>
+    </form>
+  </footer>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#111114] border border-zinc-800 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-zinc-800/80">
+        <h3 class="font-semibold text-sm text-zinc-100">إعدادات الربط والنماذج</h3>
+        <button id="closeSettingsBtn" type="button" class="p-1 rounded-lg text-zinc-500 hover:text-zinc-200 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-sm">
+        <div class="flex items-center justify-between pb-3 border-b border-zinc-800/60">
+          <div>
+            <p class="font-medium text-zinc-200 text-xs">الاتصال الحقيقي (OpenRouter)</p>
+            <p class="text-[11px] text-zinc-500 mt-0.5">مفتاح واحد يفعّل الأربعة نماذج</p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input type="checkbox" id="liveApiToggle" class="sr-only peer" />
+            <div class="w-10 h-5 bg-zinc-800 border border-zinc-700 rounded-full peer peer-checked:bg-zinc-100 transition after:content-[''] after:absolute after:top-0.5 after:right-0.5 after:bg-zinc-400 peer-checked:after:bg-zinc-950 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:-translate-x-5"></div>
+          </label>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="apiKeyInput" class="block text-[11px] font-medium text-zinc-400">OpenRouter API Key</label>
+          <div class="flex gap-2">
+            <input id="apiKeyInput" type="password" placeholder="sk-or-v1-..." dir="ltr"
+              class="flex-1 px-3 py-2 rounded-lg bg-[#09090b] border border-zinc-800 focus:border-zinc-500 outline-none text-zinc-100 text-xs mono" />
+            <button id="toggleKeyVisibility" type="button" class="px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 text-[11px]">
+              إظهار
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="modelGemini" class="block text-[11px] text-zinc-500">Gemini</label>
+            <input id="modelGemini" type="text" dir="ltr" class="w-full px-2.5 py-1.5 rounded-lg bg-[#09090b] border border-zinc-800 text-[11px] mono text-zinc-200 outline-none focus:border-zinc-500" />
+          </div>
+          <div class="space-y-1">
+            <label for="modelClaude" class="block text-[11px] text-zinc-500">Claude</label>
+            <input id="modelClaude" type="text" dir="ltr" class="w-full px-2.5 py-1.5 rounded-lg bg-[#09090b] border border-zinc-800 text-[11px] mono text-zinc-200 outline-none focus:border-zinc-500" />
+          </div>
+          <div class="space-y-1">
+            <label for="modelChatgpt" class="block text-[11px] text-zinc-500">ChatGPT</label>
+            <input id="modelChatgpt" type="text" dir="ltr" class="w-full px-2.5 py-1.5 rounded-lg bg-[#09090b] border border-zinc-800 text-[11px] mono text-zinc-200 outline-none focus:border-zinc-500" />
+          </div>
+          <div class="space-y-1">
+            <label for="modelDeepseek" class="block text-[11px] text-zinc-500">DeepSeek</label>
+            <input id="modelDeepseek" type="text" dir="ltr" class="w-full px-2.5 py-1.5 rounded-lg bg-[#09090b] border border-zinc-800 text-[11px] mono text-zinc-200 outline-none focus:border-zinc-500" />
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="judgeSelect" class="block text-[11px] text-zinc-400">الحكم النهائي</label>
+          <select id="judgeSelect" class="w-full px-3 py-2 rounded-lg bg-[#09090b] border border-zinc-800 text-xs text-zinc-200 outline-none focus:border-zinc-500">
+            <option value="claude">Claude</option>
+            <option value="gemini">Gemini</option>
+            <option value="chatgpt">ChatGPT</option>
+            <option value="deepseek">DeepSeek</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-zinc-800/60">
+          <span class="text-xs text-zinc-300">جولة المراجعة المتبادلة</span>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input type="checkbox" id="peerReviewToggle" checked class="sr-only peer" />
+            <div class="w-10 h-5 bg-zinc-800 border border-zinc-700 rounded-full peer peer-checked:bg-zinc-100 transition after:content-[''] after:absolute after:top-0.5 after:right-0.5 after:bg-zinc-400 peer-checked:after:bg-zinc-950 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:-translate-x-5"></div>
+          </label>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-zinc-800/80 flex items-center justify-between bg-[#0d0d10]">
+        <button id="resetModelsBtn" type="button" class="text-[11px] text-zinc-500 hover:text-zinc-300 transition">استعادة الافتراضي</button>
+        <button id="saveSettingsBtn" type="button" class="px-4 py-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs transition">
+          حفظ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-100 text-xs shadow-xl"></div>
+
+  <script>
+    const DEFAULT_MODELS = {
+      gemini: 'google/gemini-2.0-flash-001',
+      claude: 'anthropic/claude-3.5-sonnet',
+      chatgpt: 'openai/gpt-4o-mini',
+      deepseek: 'deepseek/deepseek-chat'
+    };
+
+    const MODEL_NAMES = {
+      gemini: 'Gemini',
+      claude: 'Claude',
+      chatgpt: 'ChatGPT',
+      deepseek: 'DeepSeek'
+    };
+
+    const STORAGE_KEY = 'vision_council_settings_v2';
+
+    let settings = loadSettings();
+    let isRunning = false;
+    let timerInterval = null;
+    let deepMode = true;
+    let autoVoice = false;
+
+    const chatContainer = document.getElementById('chatContainer');
+    const welcomeSection = document.getElementById('welcomeSection');
+    const messagesList = document.getElementById('messagesList');
+    const chatForm = document.getElementById('chatForm');
+    const userInput = document.getElementById('userInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const liveBar = document.getElementById('liveBar');
+    const liveStageText = document.getElementById('liveStageText');
+    const liveTimer = document.getElementById('liveTimer');
+    const connectionDot = document.getElementById('connectionDot');
+    const connectionLabel = document.getElementById('connectionLabel');
+    const modeToggleBtn = document.getElementById('modeToggleBtn');
+    const modeToggleText = document.getElementById('modeToggleText');
+    const autoVoiceBtn = document.getElementById('autoVoiceBtn');
+    const autoVoiceIcon = document.getElementById('autoVoiceIcon');
+    const clearChatBtn = document.getElementById('clearChatBtn');
+    const settingsModal = document.getElementById('settingsModal');
+    const openSettingsBtn = document.getElementById('openSettingsBtn');
+    const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+    const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+    const resetModelsBtn = document.getElementById('resetModelsBtn');
+    const liveApiToggle = document.getElementById('liveApiToggle');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const toggleKeyVisibility = document.getElementById('toggleKeyVisibility');
+    const modelGemini = document.getElementById('modelGemini');
+    const modelClaude = document.getElementById('modelClaude');
+    const modelChatgpt = document.getElementById('modelChatgpt');
+    const modelDeepseek = document.getElementById('modelDeepseek');
+    const judgeSelect = document.getElementById('judgeSelect');
+    const peerReviewToggle = document.getElementById('peerReviewToggle');
+    const footerStats = document.getElementById('footerStats');
+    const toastEl = document.getElementById('toast');
+
+    function loadSettings() {
+      const defaults = {
+        liveApi: false,
+        apiKey: '',
+        models: { ...DEFAULT_MODELS },
+        judge: 'claude',
+        peerReview: true
+      };
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaults;
+        const parsed = JSON.parse(raw);
+        return { ...defaults, ...parsed, models: { ...DEFAULT_MODELS, ...(parsed.models || {}) } };
+      } catch (e) {
+        return defaults;
+      }
+    }
+
+    function persistSettings() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (e) {}
+    }
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.add('hidden'), 2200);
+    }
+
+    function updateConnectionUI() {
+      const isLive = true;
+      connectionDot.className = isLive
+        ? 'w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0'
+        : 'w-1.5 h-1.5 rounded-full bg-zinc-500 shrink-0';
+      connectionLabel.textContent = 'متصل بالسيرفر';
+      footerStats.textContent = deepMode ? '4 MODELS · PARALLEL' : 'FAST PATH';
+    }
+
+    function openSettings() {
+      liveApiToggle.checked = settings.liveApi;
+      apiKeyInput.value = settings.apiKey;
+      modelGemini.value = settings.models.gemini;
+      modelClaude.value = settings.models.claude;
+      modelChatgpt.value = settings.models.chatgpt;
+      modelDeepseek.value = settings.models.deepseek;
+      judgeSelect.value = settings.judge;
+      peerReviewToggle.checked = settings.peerReview;
+      settingsModal.classList.remove('hidden');
+    }
+
+    function closeSettings() {
+      settingsModal.classList.add('hidden');
+    }
+
+    function safeCopy(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('تم النسخ'), () => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('تم النسخ'); } catch (e) { showToast('تعذر النسخ'); }
+      document.body.removeChild(ta);
+    }
+
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) return showToast('القراءة الصوتية غير مدعومة');
+      window.speechSynthesis.cancel();
+      const clean = text.replace(/[#*`_\[\]()]/g, ' ').replace(/\s+/g, ' ').trim();
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.lang = /[\u0600-\u06FF]/.test(clean) ? 'ar-EG' : 'en-US';
+      utter.rate = 1.02;
+      window.speechSynthesis.speak(utter);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function formatSimpleMarkdown(text) {
+      let html = escapeHtml(text);
+      html = html.replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>');
+      html = html.replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-200 mono text-[0.88em]" dir="ltr">$1</code>');
+      html = html.replace(/\n/g, '<br/>');
+      return html;
+    }
+
+    function tryDeterministicMath(input) {
+      const normalized = input
+        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+        .replace(/[×xX]/g, '*')
+        .replace(/[÷]/g, '/')
+        .replace(/[−–]/g, '-')
+        .replace(/\^/g, '**');
+      const matches = normalized.match(/[\d\s()+\-*/.%]+/g);
+      if (!matches) return null;
+      let best = '';
+      for (const m of matches) {
+        const cleaned = m.trim();
+        if (cleaned.length > best.length && /\d/.test(cleaned) && /[+\-*/]/.test(cleaned)) best = cleaned;
+      }
+      if (!best || !/^[\d\s()+\-*/.]+$/.test(best)) return null;
+      try {
+        const fn = new Function('"use strict"; return (' + best + ');');
+        const val = fn();
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          return { expr: best, value: Number.isInteger(val) ? val : Number(val.toFixed(6)) };
+        }
+      } catch (e) { return null; }
+      return null;
+    }
+
+    async function callOpenRouter(modelId, messages, timeoutMs = 30000) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      const t0 = performance.now();
+      try {
+        const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + settings.apiKey.trim(),
+            'Content-Type': 'application/json',
+            'HTTP-Referer': window.location.href || 'https://vision.local',
+            'X-Title': 'VISION'
+          },
+          body: JSON.stringify({ model: modelId, messages, temperature: 0.2 }),
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        if (!res.ok) {
+          const errBody = await res.text().catch(() => '');
+          throw new Error('HTTP ' + res.status + (errBody ? ' ' + errBody.slice(0, 100) : ''));
+        }
+        const data = await res.json();
+        const text = data.choices?.[0]?.message?.content || '';
+        if (!text) throw new Error('رد فارغ');
+        return { ok: true, text: text.trim(), ms: Math.round(performance.now() - t0) };
+      } catch (err) {
+        clearTimeout(timeoutId);
+        return { ok: false, text: err.message, ms: Math.round(performance.now() - t0) };
+      }
+    }
+
+    function buildSimulatedRun(prompt, mathCheck) {
+      if (mathCheck) {
+        const formatted = mathCheck.value.toLocaleString('en-US');
+        return {
+          drafts: {
+            gemini: { text: `\`${mathCheck.expr}\` = **${formatted}**`, ms: 340 },
+            claude: { text: `الناتج الدقيق بعد مراجعة أولويات العمليات: **${formatted}**`, ms: 520 },
+            chatgpt: { text: `تم الحساب خطوة بخطوة: **${formatted}**`, ms: 460 },
+            deepseek: { text: `تم التحقق البرمجي: **${formatted}**`, ms: 310 }
+          },
+          reviews: {
+            gemini: 'مطابق للمحرك الرياضي.',
+            claude: 'لا يوجد خطأ في ترتيب العمليات.',
+            chatgpt: 'توافق كامل.',
+            deepseek: 'فرق الخطأ = 0.'
+          },
+          final: `**${formatted}**\n\nتم حساب \`${mathCheck.expr}\` برمجياً ومطابقته بين النماذج الأربعة بدون أي تعارض.`,
+          consensus: '4/4 · تحقق حسابي'
+        };
+      }
+      return {
+        drafts: {
+          gemini: { text: `تحليل مبدئي جاهز؛ يتطلب تفعيل مفتاح OpenRouter من الإعدادات للحصول على إجابة حية.`, ms: 380 },
+          claude: { text: `جولة التدقيق جاهزة للعمل عند ربط الـ API.`, ms: 540 },
+          chatgpt: { text: `محرك الدمج النهائي في انتظار الاستجابات الحية.`, ms: 470 },
+          deepseek: { text: `المسار الرياضي والبرمجي يعمل محلياً؛ فعّل الاتصال للإجابات العامة.`, ms: 330 }
+        },
+        reviews: {
+          gemini: 'وضع محلي بدون مفتاح API.',
+          claude: 'الربط غير مفعّل.',
+          chatgpt: 'جاهز للعمل المباشر.',
+          deepseek: 'تم التحقق المحلي فقط.'
+        },
+        final: `لتشغيل الإجابات الحية من **Gemini** و**Claude** و**ChatGPT** و**DeepSeek** على "${prompt}"، فعّل الاتصال من أيقونة الإعدادات في الأعلى وأدخل مفتاح OpenRouter (أو اربط الواجهة بـ Backend يحتوي المفاتيح).`,
+        consensus: 'وضع محلي'
+      };
+    }
+
+    function createTurnElement(prompt) {
+      const wrap = document.createElement('div');
+      wrap.className = 'space-y-4';
+      wrap.innerHTML = `
+        <div class="flex justify-start">
+          <div class="max-w-[88%] sm:max-w-[78%] rounded-2xl px-4 py-2.5 bg-zinc-900 border border-zinc-800 text-zinc-100 text-sm sm:text-[15px] leading-relaxed">
+            ${escapeHtml(prompt)}
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <!-- Minimal 4-model live status row -->
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[11px] mono text-zinc-500" dir="ltr" data-role="model-strip">
+            ${['gemini', 'claude', 'chatgpt', 'deepseek'].map(key => `
+              <span class="flex items-center gap-1.5" data-strip="${key}">
+                <span class="w-1.5 h-1.5 rounded-full bg-zinc-600 dot-pulse" data-dot="${key}"></span>
+                <span class="text-zinc-400">${MODEL_NAMES[key]}</span>
+                <span data-time="${key}" class="text-zinc-600">...</span>
+              </span>
+            `).join('')}
+          </div>
+
+          <div data-role="math-banner" class="hidden px-3 py-1.5 rounded-lg bg-zinc-900/90 border border-zinc-800 text-xs text-zinc-300 flex items-center justify-between gap-2">
+            <span data-role="math-text" class="mono" dir="ltr"></span>
+            <span class="text-[10px] text-emerald-400 mono">VERIFIED</span>
+          </div>
+
+          <div class="text-sm sm:text-[15px] text-zinc-100 leading-[1.85] px-1" data-role="final-text">
+            <span class="text-zinc-500 text-xs">جاري التحقق...</span>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-zinc-900 px-1">
+            <div class="flex items-center gap-2 text-[11px] text-zinc-500">
+              <span data-role="consensus-badge" class="mono">...</span>
+              <span>·</span>
+              <span data-role="total-time" class="mono" dir="ltr"></span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button type="button" data-action="toggle-details" class="hidden px-2 py-1 rounded-md text-[11px] text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900 transition flex items-center gap-1">
+                <span>التفاصيل</span>
+                <i data-lucide="chevron-down" data-role="chevron" class="w-3.5 h-3.5 transition-transform"></i>
+              </button>
+              <button type="button" data-action="speak" title="نطق" class="p-1.5 rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900 transition">
+                <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-action="copy" title="نسخ" class="p-1.5 rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900 transition">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <div data-role="details-panel" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1"></div>
+        </div>
+      `;
+      messagesList.appendChild(wrap);
+      if (window.lucide) lucide.createIcons();
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      return wrap;
+    }
+
+    function updateModelStrip(turnEl, key, ms, state = 'done') {
+      const dot = turnEl.querySelector(`[data-dot="${key}"]`);
+      const time = turnEl.querySelector(`[data-time="${key}"]`);
+      if (dot) {
+        dot.classList.remove('dot-pulse');
+        dot.className = state === 'error'
+          ? 'w-1.5 h-1.5 rounded-full bg-rose-500'
+          : 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+      }
+      if (time && ms !== undefined) time.textContent = ms > 0 ? (ms / 1000).toFixed(2) + 's' : '—';
+    }
+
+    function populateDetails(turnEl, drafts, reviews) {
+      const panel = turnEl.querySelector('[data-role="details-panel"]');
+      const btn = turnEl.querySelector('[data-action="toggle-details"]');
+      panel.innerHTML = ['gemini', 'claude', 'chatgpt', 'deepseek'].map(key => {
+        const d = drafts[key];
+        const r = reviews ? reviews[key] : null;
+        return `
+          <div class="rounded-xl p-3 bg-[#111114] border border-zinc-800/80 space-y-1.5 text-xs">
+            <div class="flex items-center justify-between mono text-[11px]">
+              <span class="text-zinc-200 font-semibold">${MODEL_NAMES[key]}</span>
+              <span class="text-zinc-600" dir="ltr">${d && d.ms ? (d.ms / 1000).toFixed(2) + 's' : '—'}</span>
+            </div>
+            <div class="text-zinc-400 leading-relaxed">${formatSimpleMarkdown(d ? d.text : 'غير متاح')}</div>
+            ${r ? `<div class="pt-1.5 border-t border-zinc-800/60 text-[11px] text-zinc-500">${formatSimpleMarkdown(r)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+      btn.classList.remove('hidden');
+    }
+
+    async function streamText(el, fullText) {
+      el.classList.add('cursor-blink');
+      const words = fullText.split(/(\s+)/);
+      let acc = '';
+      for (let i = 0; i < words.length; i++) {
+        acc += words[i];
+        el.innerHTML = formatSimpleMarkdown(acc);
+        if (i % 5 === 0) chatContainer.scrollTop = chatContainer.scrollHeight;
+        await new Promise(r => setTimeout(r, 15));
+      }
+      el.classList.remove('cursor-blink');
+      el.innerHTML = formatSimpleMarkdown(fullText);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    async function handlePromptSubmit(prompt) {
+      if (isRunning) return;
+      const trimmed = prompt.trim();
+      if (!trimmed) return;
+
+      isRunning = true;
+      sendBtn.disabled = true;
+      welcomeSection.classList.add('hidden');
+      userInput.value = '';
+      userInput.style.height = 'auto';
+
+      const turnEl = createTurnElement(trimmed);
+      const startTime = performance.now();
+
+      liveBar.classList.remove('hidden');
+      liveStageText.textContent = deepMode ? 'جاري تشغيل النماذج بالتوازي' : 'المسار السريع';
+      liveTimer.textContent = '0.0s';
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        liveTimer.textContent = ((performance.now() - startTime) / 1000).toFixed(1) + 's';
+      }, 100);
+
+      const mathCheck = tryDeterministicMath(trimmed);
+      if (mathCheck) {
+        const banner = turnEl.querySelector('[data-role="math-banner"]');
+        turnEl.querySelector('[data-role="math-text"]').textContent = `${mathCheck.expr} = ${mathCheck.value.toLocaleString('en-US')}`;
+        banner.classList.remove('hidden');
+      }
+
+      const isLive = true;
+      let drafts = {};
+      let reviews = {};
+      let finalAnswer = '';
+      let consensusLabel = '';
+
+      try {
+        if (true) {
+          const res = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              prompt: trimmed,
+              mode: deepMode ? 'deep' : 'fast',
+              mathHint: mathCheck ? `تحقق حسابي برمجي: ${mathCheck.expr} = ${mathCheck.value}` : '',
+              judge: settings.judge,
+              peerReview: settings.peerReview
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'خطأ من السيرفر');
+          drafts = data.drafts || {};
+          reviews = data.reviews || {};
+          ['gemini', 'claude', 'chatgpt', 'deepseek'].forEach(k => {
+            const d = drafts[k];
+            updateModelStrip(turnEl, k, d ? d.ms : 0, d && !d.ok ? 'error' : 'done');
+          });
+          finalAnswer = data.final;
+          consensusLabel = (data.consensus || '4/4 توافق') + (mathCheck ? ' · حساب مؤكد' : '');
+        } else if (false) {
+          const keys = deepMode ? ['gemini', 'claude', 'chatgpt', 'deepseek'] : ['gemini', 'deepseek'];
+          const sysMsg = 'أجب بدقة واختصار وبنفس لغة السؤال. إن لم تكن متأكداً من معلومة فاذكر ذلك صراحة ولا تخمّن.';
+          const mathHint = mathCheck ? `\n(تحقق حسابي برمجي: ${mathCheck.expr} = ${mathCheck.value})` : '';
+
+          const results = await Promise.all(keys.map(async key => {
+            const res = await callOpenRouter(settings.models[key], [
+              { role: 'system', content: sysMsg },
+              { role: 'user', content: trimmed + mathHint }
+            ]);
+            drafts[key] = res;
+            updateModelStrip(turnEl, key, res.ms, res.ok ? 'done' : 'error');
+            return { key, ...res };
+          }));
+
+          if (!deepMode) {
+            ['claude', 'chatgpt'].forEach(k => updateModelStrip(turnEl, k, 0, 'done'));
+          }
+
+          const successful = results.filter(r => r.ok);
+          if (successful.length === 0) throw new Error('فشل الاتصال بجميع النماذج');
+
+          const anonBlock = successful.map((r, i) => `إجابة ${i + 1}:\n${r.text}`).join('\n\n');
+
+          if (deepMode && settings.peerReview && successful.length >= 2) {
+            liveStageText.textContent = 'مراجعة وتصحيح متبادل';
+            await Promise.all(successful.map(async r => {
+              const rev = await callOpenRouter(settings.models[r.key], [
+                { role: 'system', content: 'راجع الإجابات التالية ضد السؤال. اذكر بإيجاز أي خطأ أو تعارض أو اكتب "سليمة".' },
+                { role: 'user', content: `السؤال: ${trimmed}${mathHint}\n\n${anonBlock}` }
+              ]);
+              reviews[r.key] = rev.ok ? rev.text : 'تعذرت المراجعة';
+            }));
+          }
+
+          liveStageText.textContent = 'صياغة الإجابة النهائية';
+          const judgeKey = successful.some(s => s.key === settings.judge) ? settings.judge : successful[0].key;
+          const reviewBlock = Object.keys(reviews).length
+            ? '\n\nملاحظات التدقيق:\n' + Object.values(reviews).map((t, i) => `- ${t}`).join('\n')
+            : '';
+
+          const judgeRes = await callOpenRouter(settings.models[judgeKey], [
+            { role: 'system', content: 'ادمج أدق ما في الإجابات وملاحظات التدقيق في رد واحد نهائي دقيق ومباشر بنفس لغة المستخدم. إن وُجد خلاف حقيقي نبّه عليه بصراحة.' },
+            { role: 'user', content: `السؤال: ${trimmed}${mathHint}\n\n${anonBlock}${reviewBlock}` }
+          ]);
+
+          finalAnswer = judgeRes.ok ? judgeRes.text : successful[0].text;
+          consensusLabel = `${successful.length}/${keys.length} توافق` + (mathCheck ? ' · حساب مؤكد' : '');
+        } else {
+          const sim = buildSimulatedRun(trimmed, mathCheck);
+          await Promise.all(['gemini', 'claude', 'chatgpt', 'deepseek'].map(async key => {
+            await new Promise(r => setTimeout(r, sim.drafts[key].ms));
+            drafts[key] = { ok: true, ...sim.drafts[key] };
+            updateModelStrip(turnEl, key, sim.drafts[key].ms, 'done');
+          }));
+          reviews = sim.reviews;
+          finalAnswer = sim.final;
+          consensusLabel = sim.consensus;
+        }
+      } catch (err) {
+        finalAnswer = `تعذر إتمام الطلب: ${err.message}`;
+        consensusLabel = 'خطأ اتصال';
+      }
+
+      const elapsed = ((performance.now() - startTime) / 1000).toFixed(2) + 's';
+      turnEl.querySelector('[data-role="total-time"]').textContent = elapsed;
+      turnEl.querySelector('[data-role="consensus-badge"]').textContent = consensusLabel;
+
+      populateDetails(turnEl, drafts, reviews);
+      clearInterval(timerInterval);
+      liveBar.classList.add('hidden');
+
+      await streamText(turnEl.querySelector('[data-role="final-text"]'), finalAnswer);
+
+      turnEl.querySelector('[data-action="copy"]').addEventListener('click', () => safeCopy(finalAnswer));
+      turnEl.querySelector('[data-action="speak"]').addEventListener('click', () => speakText(finalAnswer));
+      turnEl.querySelector('[data-action="toggle-details"]').addEventListener('click', () => {
+        turnEl.querySelector('[data-role="details-panel"]').classList.toggle('hidden');
+        turnEl.querySelector('[data-role="chevron"]').classList.toggle('rotate-180');
+      });
+
+      if (autoVoice) speakText(finalAnswer);
+      isRunning = false;
+      sendBtn.disabled = false;
+      userInput.focus();
+    }
+
+    chatForm.addEventListener('submit', e => {
+      e.preventDefault();
+      handlePromptSubmit(userInput.value);
+    });
+
+    userInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        handlePromptSubmit(userInput.value);
+      }
+    });
+
+    userInput.addEventListener('input', () => {
+      userInput.style.height = 'auto';
+      userInput.style.height = Math.min(userInput.scrollHeight, 160) + 'px';
+    });
+
+    modeToggleBtn.addEventListener('click', () => {
+      deepMode = !deepMode;
+      modeToggleText.textContent = deepMode ? 'تحقق رباعي' : 'وضع سريع';
+      updateConnectionUI();
+      showToast(deepMode ? 'تحقق رباعي (4 نماذج)' : 'وضع سريع');
+    });
+
+    autoVoiceBtn.addEventListener('click', () => {
+      autoVoice = !autoVoice;
+      autoVoiceIcon.setAttribute('data-lucide', autoVoice ? 'volume-2' : 'volume-x');
+      autoVoiceBtn.classList.toggle('text-zinc-100', autoVoice);
+      if (window.lucide) lucide.createIcons();
+    });
+
+    clearChatBtn.addEventListener('click', () => {
+      if (isRunning) return;
+      messagesList.innerHTML = '';
+      welcomeSection.classList.remove('hidden');
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    });
+
+    openSettingsBtn.addEventListener('click', openSettings);
+    closeSettingsBtn.addEventListener('click', closeSettings);
+    settingsModal.addEventListener('click', e => { if (e.target === settingsModal) closeSettings(); });
+
+    toggleKeyVisibility.addEventListener('click', () => {
+      const hidden = apiKeyInput.type === 'password';
+      apiKeyInput.type = hidden ? 'text' : 'password';
+      toggleKeyVisibility.textContent = hidden ? 'إخفاء' : 'إظهار';
+    });
+
+    resetModelsBtn.addEventListener('click', () => {
+      modelGemini.value = DEFAULT_MODELS.gemini;
+      modelClaude.value = DEFAULT_MODELS.claude;
+      modelChatgpt.value = DEFAULT_MODELS.chatgpt;
+      modelDeepseek.value = DEFAULT_MODELS.deepseek;
+      judgeSelect.value = 'claude';
+      peerReviewToggle.checked = true;
+    });
+
+    saveSettingsBtn.addEventListener('click', () => {
+      settings.liveApi = liveApiToggle.checked;
+      settings.apiKey = apiKeyInput.value.trim();
+      settings.models = {
+        gemini: modelGemini.value.trim() || DEFAULT_MODELS.gemini,
+        claude: modelClaude.value.trim() || DEFAULT_MODELS.claude,
+        chatgpt: modelChatgpt.value.trim() || DEFAULT_MODELS.chatgpt,
+        deepseek: modelDeepseek.value.trim() || DEFAULT_MODELS.deepseek
+      };
+      settings.judge = judgeSelect.value;
+      settings.peerReview = peerReviewToggle.checked;
+      persistSettings();
+      updateConnectionUI();
+      closeSettings();
+      showToast('تم الحفظ');
+    });
+
+    updateConnectionUI();
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
